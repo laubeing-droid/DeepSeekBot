@@ -9,6 +9,7 @@ import { UsageCard, type Reread } from './shell/usage-card';
 import {
   AppearanceSetting,
   AccentDepthSetting,
+  ColorSourceSetting,
   ColorStyleSetting,
   ThemeColorSetting,
   HideBarsSetting,
@@ -49,6 +50,7 @@ export function SettingsView({
   deliveryReceipts,
   tabBar,
   sessionRequests,
+  lastError,
   hostStorage = true,
 }: {
   environment?: ReactNode;
@@ -67,6 +69,7 @@ export function SettingsView({
   deliveryReceipts?: ReactNode;
   tabBar?: ReactNode;
   sessionRequests?: ReactNode;
+  lastError?: ReactNode;
   hostStorage?: boolean;
 }) {
   const t = useStrings();
@@ -168,6 +171,7 @@ export function SettingsView({
         <LanguageSetting on={SHEET_GROUP} />
         <AppearanceSetting on={SHEET_GROUP} />
         {Platform.OS === 'android' ? <ColorStyleSetting on={SHEET_GROUP} /> : null}
+        {Platform.OS === 'android' ? <ColorSourceSetting on={SHEET_GROUP} /> : null}
         {Platform.OS === 'android' ? <ThemeColorSetting on={SHEET_GROUP} /> : null}
         {Platform.OS === 'android' ? <AccentDepthSetting on={SHEET_GROUP} /> : null}
         <SessionsTabSetting on={SHEET_GROUP} />
@@ -213,6 +217,7 @@ export function SettingsView({
                 }
           }
         />
+        {lastError}
       </SettingsSection>
       {statistics}
     </SettingsForm>

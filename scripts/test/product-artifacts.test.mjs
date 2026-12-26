@@ -1,7 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -9,6 +11,7 @@ import {
   productManifest,
   productImProvider,
   providerManifest,
+  schemaGeneration,
 } from '../product-artifacts.mjs';
 import {
   packagedProfileManifest,
@@ -19,6 +22,7 @@ import {
   parseProductComposition,
 } from '../packaged-profile.mjs';
 import { parse } from 'yaml';
+import { BOT_HARNESS_SCHEMA_PLAN } from '../../packages/core/src/database/schema-plan.ts';
 import { cloudflaredPackageNames } from '../cloudflared-packages.mjs';
 import { directEdgePackages } from '../direct-edge-packages.mjs';
 
@@ -75,6 +79,12 @@ function artifactSet(version = '0.0.0-test.823') {
   );
   return { root, artifacts };
 }
+
+it('records the database generation that the packed Core opens', () => {
+  expect(schemaGeneration(fileURLToPath(new URL('../..', import.meta.url)))).toBe(
+    BOT_HARNESS_SCHEMA_PLAN.targetGeneration,
+  );
+});
 
 describe('packaged product selection', () => {
   it.each(['0.2.0-rc.2', '0.2.1-rc.2', '0.2.1-rc.99'])(
@@ -359,7 +369,7 @@ describe('release composition', () => {
     expect(() => verifyProductComposition(entries)).toThrow('conflicts');
   });
   it('keeps product provenance independent when the development Provider selection changes', () => {
-    expect(productImProvider.upstream.source).toBe('b79f94809af560313bda30398ae37f95fd9894c1');
+    expect(productImProvider.upstream.source).toBe('33f6d91592ab54eb80c150574c89af10a0ba7856');
     expect(productImProvider.upstream.dsh).toBe('0.2.0-rc.2');
   });
 
@@ -374,7 +384,7 @@ describe('release composition', () => {
       '@botharness/computer': '0.0.0-test.823',
       '@botharness/core': '0.0.0-test.823',
       '@botharness/ui': '0.0.0-test.823',
-      '@botharness/im-provider': '4.32.0-botharness.28',
+      '@botharness/im-provider': '4.32.0-botharness.31',
     });
     expect(release.optionalDependencies).toEqual(
       Object.fromEntries(platformPackageNames.map((name) => [name, '0.0.0-test.823'])),
@@ -389,16 +399,15 @@ describe('release composition', () => {
     expect(source.private).toBe(true);
   });
 
-  it('names the publishing repository in every manifest so npm accepts its provenance', () => {
+  it('names the publishing repository in the product manifest so npm accepts its provenance and keeps the published Provider manifest', () => {
     const provider = providerManifest({
       name: '@xmanrui/dsh-im',
       repository: { type: 'git', url: 'git+https://github.com/DoodleBears/dsh-im.git' },
       scripts: { build: 'x' },
     });
     const release = productManifest({}, '0.0.0-test.823');
-    for (const manifest of [provider, release]) {
-      expect(manifest.repository.url).toBe('git+https://github.com/BotHarness/BotHarness.git');
-    }
+    expect(release.repository.url).toBe('git+https://github.com/BotHarness/DeepSeekBot.git');
+    expect(provider.repository.url).toBe('git+https://github.com/BotHarness/BotHarness.git');
     expect(provider.scripts).toBeUndefined();
   });
 
@@ -412,11 +421,11 @@ describe('release composition', () => {
 
 describe('product-managed Provider updates', () => {
   it('reports the running artifact without starting any independent check or installation job', () => {
-    expect(productManagedUpdate('update.status', {}, undefined, '4.32.0-botharness.28')).toEqual({
+    expect(productManagedUpdate('update.status', {}, undefined, '4.32.0-botharness.31')).toEqual({
       ok: true,
       value: {
-        runningVersion: '4.32.0-botharness.28',
-        installedVersion: '4.32.0-botharness.28',
+        runningVersion: '4.32.0-botharness.31',
+        installedVersion: '4.32.0-botharness.31',
         latestVersion: null,
         canInstall: false,
         sourceInstall: false,
@@ -440,7 +449,7 @@ describe('product-managed Provider updates', () => {
     'refuses %s so upstream update paths cannot replace the qualified artifact',
     (endpoint, payload) => {
       expect(
-        productManagedUpdate(endpoint, payload, undefined, '4.32.0-botharness.28'),
+        productManagedUpdate(endpoint, payload, undefined, '4.32.0-botharness.31'),
       ).toMatchObject({ ok: false, error: { code: 'product-managed' } });
     },
   );
@@ -448,7 +457,38 @@ describe('product-managed Provider updates', () => {
     const controller = new AbortController();
     controller.abort();
     expect(
-      productManagedUpdate('update.status', {}, controller.signal, '4.32.0-botharness.28'),
+      productManagedUpdate('update.status', {}, controller.signal, '4.32.0-botharness.31'),
     ).toMatchObject({ ok: false, error: { code: 'cancelled' } });
   });
 });
+
+it.skipIf(process.platform === 'win32')(
+  'fails the documented IM check if either version fails',
+  () => {
+    const guide = readFileSync(
+      new URL('../../docs/product-im-installation.md', import.meta.url),
+      'utf8',
+    );
+    const recipe = guide
+      .split('### Check all channels without credentials')[1]
+      .split('```bash')[1]
+      .split('```')[0];
+    const stubs = [
+      'REPO=/repo IM_TGZ=/provider',
+      'mktemp() { echo /fake; }',
+      'npm() { test "install-$dsh" != "$FAIL"; }',
+      'node() { if test "$1" != --input-type=module; then echo "$dsh"; test "verify-$dsh" != "$FAIL"; fi; }',
+    ].join('\n');
+    for (const fail of ['install-0.2.1-rc.3', 'verify-0.2.1-rc.3', 'verify-0.3.0-rc.5', 'none']) {
+      const result = spawnSync('/bin/sh', ['-c', stubs + '\n' + recipe], {
+        shell: false,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: { FAIL: fail, PATH: '' },
+      });
+      expect(result.status, fail).toBe(fail === 'none' ? 0 : 1);
+      if (fail === 'none')
+        expect(result.stdout.trim().split('\n')).toEqual(['0.2.1-rc.3', '0.3.0-rc.5']);
+    }
+  },
+);

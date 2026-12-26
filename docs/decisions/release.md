@@ -190,3 +190,37 @@ A compatible Desktop shell exposes a no-argument `captureWindow()` capability th
 Why: The shell can capture the visible application window directly while keeping authority and lifecycle outside the Host. The report still owns screenshot selection, markup and attachment.
 
 Enforced by: [Client capture selection, bounds and disposal](../../packages/client/test/bug-report-capture.test.ts), [Desktop source patch and composed Windows evidence](../research/2026-11-13-native-report-capture.md).
+
+## Nightly is an opt-in channel with a backup before the switch
+
+<a id="adr-0399"></a>
+
+The Host stores one update channel, Stable or Nightly, in `release-channel.json`. Stable is the default, and a missing or unreadable file means Stable. The Release Service reads the `nightly` dist-tag only on Nightly and always considers `latest`, so a nightly install moves to a newer stable release. An install that runs a nightly on Stable is offered only stable releases. Each check result belongs to the channel it was made for.
+
+A switch from a running stable version to Nightly first writes a Profile backup on the Host. A failed backup refuses the switch. The choice lives outside the operational database, so a restored backup starts on Stable. Changing the channel never installs or restarts anything, and earlier backups are not deleted.
+
+Why: Nightly users find problems before a stable release does, but database generations only move forward. The backup is the only way back to the older stable version.
+
+Enforced by: [channel choice, backup and update journey](../../packages/core/test/release-channel.test.ts), [Stable never follows a nightly](../../packages/core/test/release-channel.property.test.ts), [Settings switch](../../packages/client/test/release-channel-setting.test.ts).
+
+## An update replaces the installed package and can open its database
+
+<a id="adr-0401"></a>
+
+Tobs is published as `deepseekbot` and `@botharness/tobs`. The Release Service checks, installs and names in commands the one the Profile has, and leaves the choice of package to the Human. A Profile with both, where `@botharness/tobs` is enabled, gets repair commands instead of an update.
+
+Each packed Core records the database generation it opens as `botharness.schemaGeneration` in its manifest. An update to a lower generation than the running version is neither offered nor installed. A nightly without the field counts as lower; a stable release without it is accepted.
+
+Why: Adding the other package leaves two copies whose components do not match. Version numbers do not show which build is newer: a nightly carries the next version, so one built before a stable release still sorts above it. Publish times do not show it either, because the release train cuts a stable release from an older nightly commit. The generation compares builds only while migrations are appended in one order, so a `release/<major>.<minor>` branch takes migrations only as cherry-picks in the order of `main`.
+
+Enforced by: [package choice and repair](../../packages/core/test/release-notes.test.ts), [database generation](../../packages/core/test/release-channel.test.ts), [packed generation](../../scripts/test/product-artifacts.test.mjs), [in-app update with packed artifacts](../../scripts/e2e-in-app-update.mjs).
+
+## The release train prepares releases from soaked nightly commits
+
+<a id="adr-0400"></a>
+
+A scheduled controller chooses the next release by fixed rules from git, GitHub and npm facts. The release commit is the Release Ledger archived directly on the source commit of a nightly that has been public for 48 hours, or for less when a person starts an urgent release by hand, and the tag points to that commit rather than to its merge into main. For a patch, the controller merges and tags without a person; the approval is the one on the `npm-release` environment, and the controller does not tag when it cannot confirm a required reviewer there. This is the exception to the [review](delivery.md#adr-0373), [landing](delivery.md#adr-0374) and [Gate Identity](delivery.md#adr-0377) rules, and it covers only that ledger commit. The controller also prepares a minor release when the soaked commit has `Added` entries, but Vain confirms it by merging its PR. A release with removals or breaking changes stays a Human decision. `main` is always the next release: nightlies carry the next version, unfinished features stay switched off, only the newest stable version is maintained, and a release branch exists only for an urgent fix that can't ship with `main`. The [release train guide](../agents/release-train.md) holds the thresholds and controls.
+
+Why: Fixes waited weeks for a manual release. Tagging the merge into main would ship commits that no nightly user has run. If new features stopped the controller, fixes would wait again; backporting every fix to a release branch would ship code that never ran in a nightly.
+
+Enforced by: [release train rules](../../scripts/test/release-train.test.mjs).

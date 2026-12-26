@@ -279,9 +279,9 @@ deepseekbot grant-create <bot-id> --workspace <workspace-id>
 
 `market skills sections` 从 Host 读取市场 Skill 的热门、新上架和上升最快榜单。用 `--section` 可在返回的 JSON 数组中只保留指定榜单。Host 无法读取榜单时返回 `marketplace-unavailable`。
 
-`market skills search <查询>` 搜索 Tobs Marketplace 的 Skill，与 Skills 分区的搜索结果相同；skills.sh 搜索已于 2026-11-30 取消，因为它的搜索 API 需要鉴权。`skills add` 也接受 GitHub 文件夹链接（`https://github.com/<owner>/<repo>/tree/<ref>/<文件夹>`）或 skills.sh 链接（`https://skills.sh/<owner>/<repo>/<skill>`，会解析到它的 GitHub 来源）：Host 从 GitHub 拉取该文件夹、扫描，并把链接记录为 `metadata.tobs-external`。不带 `--confirm` 时只预览，输出审阅结果和 `reviewId`，不做任何改动。再用同一条命令加上 `--review <reviewId> --confirm`，添加的正是这次审阅。Bot 在自己的 Shell 里也按这两步执行，安装遵循该 Bot 的审批规则：设为总是允许时，把扫描干净的 Skill 添加到自己身上不弹卡片；使用默认模板时，主人会收到确认卡。扫描有警告、`--global`、目标是别的 Bot、`--on-conflict replace`，或请求来自 Group 或外部 IM 时，总会在主人的私聊里等待确认卡。`skills diff <名称>` 对比已添加的副本与其来源，输出改动的文件和 `reviewId`，或返回 `skill-up-to-date`。`skills update <skill-id|链接> --review <reviewId> --confirm` 把这次 diff 应用到该副本；不会自动更新。`skills added` 对来源有变化的副本返回 `updateAvailable`，无法检查来源时返回 `updateCheck: "unavailable"`。
+`market skills search <查询>` 搜索 Tobs Marketplace 的 Skill，与 Skills 分区的搜索结果相同；skills.sh 搜索已于 2026-11-30 取消，因为它的搜索 API 需要鉴权。`skills add` 也接受 GitHub 文件夹链接（`https://github.com/<owner>/<repo>/tree/<ref>/<文件夹>`）或 skills.sh 链接（`https://skills.sh/<owner>/<repo>/<skill>`，会解析到它的 GitHub 来源）：Host 从 GitHub 拉取该文件夹、扫描，并把链接记录为 `metadata.tobs-external`。不带 `--confirm` 时只预览，输出来源、目标、审阅结果和 `reviewId`，不做任何改动。再用同一条命令加上 `--review <reviewId> --confirm`，添加的正是这次审阅。Bot 在自己的 Shell 里也按这两步执行，安装遵循该 Bot 的审批规则：设为总是允许时，把扫描干净的 Skill 添加到自己身上不弹卡片；使用默认模板时，主人会收到确认卡。扫描有警告、`--global`、目标是别的 Bot、`--on-conflict replace`，或请求来自 Group 或外部 IM 时，总会在主人的私聊里等待确认卡。`skills diff <名称>` 对比已添加的副本与其来源，输出改动的文件和 `reviewId`，或返回 `skill-up-to-date`。`skills update <skill-id|链接> --review <reviewId> --confirm` 把这次 diff 应用到该副本；不会自动更新。`skills added` 对来源有变化的副本返回 `updateAvailable`，无法检查来源时返回 `updateCheck: "unavailable"`。
 
-`marketplace-skill-list` 搜索 Marketplace 的 Skills 分区：收录带 `tobs-skill` topic 的公开 GitHub 仓库（Indexed Skill Repository），每个含 `SKILL.md` 的文件夹算一个条目，按安装数和星数排序。`marketplace-skill-detail <skill-id>` 返回条目的 `SKILL.md`、文件清单、`scripts` 和扫描 `findings`。`skills-add <skill-id>` 不带 `--confirm` 时，会下载条目收录时那个 commit 的文件，在 Host 上重新扫描，然后输出审阅结果（`verdict`、`findings`、`scripts`、`files`、`conflicts`）和你能添加到的 Bot，不做任何改动。把审阅结果给 Human 看过后，再带 `--review <reviewId> --confirm` 执行；添加的正是这次审阅的文件，即使条目之后被刷新也一样。`--bot` 添加到你拥有的每只 Bot：写入 Memory Repository 的 `.agents/skills/<名称>/` 并提交 `skills: add <名称> from Marketplace (<owner>/<repo>)`。`--global` 添加为 Host Skill，写入 `<DSH home>/skills/<名称>/`，所有 Bot 都能看到，除非某只 Bot 有同名的 Project Skill；只有 Host owner（或其 Bot）可以这样做。写入的 `SKILL.md` 在 `metadata` 中记录 `tobs-source`（条目 id）、`tobs-repository` 和 `tobs-hash`。同名已存在时以 `skill-exists` 拒绝，除非指定 `--on-conflict replace`（覆盖文件夹）或 `rename`（以 `<名称>-2` 添加）。文件中含下载即执行模式的 Skill 以 `skill-blocked` 拒绝；审阅超过 30 分钟以 `review-expired` 拒绝。每个 Bot 目标和全局目标各计一次 Install Receipt。
+`marketplace-skill-list` 搜索 Marketplace 的 Skills 分区：收录带 `tobs-skill` topic 的公开 GitHub 仓库（Indexed Skill Repository），每个含 `SKILL.md` 的文件夹算一个条目，按安装数和星数排序。`marketplace-skill-detail <skill-id>` 返回条目的 `SKILL.md`、文件清单、`scripts` 和扫描 `findings`。`skills-add <skill-id>` 不带 `--confirm` 时，会下载条目收录时那个 commit 的文件，在 Host 上重新扫描，然后输出 `source`（`repository`、`path` 和 `url`；作者上传的 Skill 则是 `author`）、你指定的 `targets`（该位置已有同名 Skill 时 `nameTaken` 为 true，不能添加到那里时 `available` 为 false）、审阅结果（`verdict`、`findings`、`scripts`、`files`、`conflicts`）和你能添加到的 Bot，不做任何改动。把审阅结果给 Human 看过后，再带 `--review <reviewId> --confirm` 执行；添加的正是这次审阅的文件，即使条目之后被刷新也一样。`--bot` 添加到你拥有的每只 Bot：写入 Memory Repository 的 `.agents/skills/<名称>/` 并提交 `skills: add <名称> from Marketplace (<owner>/<repo>)`。`--global` 添加为 Host Skill，写入 `<DSH home>/skills/<名称>/`，所有 Bot 都能看到，除非某只 Bot 有同名的 Project Skill；只有 Host owner（或其 Bot）可以这样做。写入的 `SKILL.md` 在 `metadata` 中记录 `tobs-source`（条目 id）、`tobs-repository` 和 `tobs-hash`。同名已存在时以 `skill-exists` 拒绝，除非指定 `--on-conflict replace`（覆盖文件夹）或 `rename`（以 `<名称>-2` 添加）。文件中含下载即执行模式的 Skill 以 `skill-blocked` 拒绝；审阅超过 30 分钟以 `review-expired` 拒绝。每个 Bot 目标和全局目标各计一次 Install Receipt。
 
 `tool-approval-status` 返回 `status`；卡片仍为 `pending` 时还返回 `expiresAt`，即网页卡片倒计时的截止时间。`--outcome allowed-always-kind` 对应 `secret_cli` 卡片上的“总是允许此类”：批准这一次，并为同一程序、账号和环境变量名保存一条规则；`tool-approval-rules` 会以 `secret-cli` 类型列出它。其他卡片会拒绝这个选项。
 
@@ -1655,6 +1655,8 @@ deepseekbot share-draft-finish <bot-id>
 deepseekbot share-draft-export <bot-id>
 deepseekbot share-draft-discard <bot-id>
 deepseekbot release-check [--force]
+deepseekbot release-channel
+deepseekbot release-channel-set stable | nightly --confirm
 deepseekbot release-install <version> --confirm
 deepseekbot release-restart --confirm
 deepseekbot plugin-check [--force]
@@ -1673,7 +1675,9 @@ deepseekbot pairing-review <bot-id> <pairing-id> --decision reject
 deepseekbot pairing-review <bot-id> <pairing-id> --decision revoke --confirm
 ```
 
-`release-check --force` 会绕过 Host 的检查缓存。`available` 包含运行中 DSH 的兼容判断；若最新版不兼容，还会返回 `blockedLatest`。`blocked` 会说明不满足的版本要求或运行时／元数据未知原因。检查覆盖准确的 Bundle、产品组件及固定版本 IM Provider，复用运行中 DSH 的兼容评估器。安装前会再次校验，最终仍由原生 Plugin Manager 决定是否允许安装；离线或检查失败不会显示为“已是最新版”。
+`release-check --force` 会绕过 Host 的检查缓存。`available` 包含运行中 DSH 的兼容判断；若最新版不兼容，还会返回 `blockedLatest`。`blocked` 会说明不满足的版本要求或运行时／元数据未知原因。检查覆盖准确的 Bundle、产品组件及固定版本 IM Provider，复用运行中 DSH 的兼容评估器。安装前会再次校验，最终仍由原生 Plugin Manager 决定是否允许安装；离线或检查失败不会显示为“已是最新版”。`available` 的 `package` 是实际安装的包（`deepseekbot` 或 `@botharness/tobs`），检查和安装都使用它。DSH 不能自己安装时，`next` 会给出这个包的终端命令，把 `<profile>` 换成你的 DSH Profile 名。`duplicate-packages` 表示 Profile 里同时有两个包：退出 DSH，备份数据目录，再依次运行 `next` 里的两条命令。打不开当前数据库的版本不会被推荐，直接安装会以 `release-invalid-version` 拒绝。
+
+`release-channel` 和 `release-channel-set` 对应 **Bot 设置 → 关于 → 更新通道**（[ADR-0399](decisions/release.md#adr-0399)）。两者都返回 `{channel, version, runningNightly, backupRequired, backup?}`。默认 `stable`；`nightly` 会让 `release-check` 同时读取 npm 的 `nightly` dist-tag。运行稳定版时，`release-channel-set nightly --confirm` 先写入一份 Profile 备份，再保存选择；备份失败会以 `disk-space-insufficient`、`snapshot-changed`、`too-large` 等备份错误码拒绝，通道保持不变。数据较多时加 `--timeout 600`；命令超时后 Host 仍会继续，用 `release-channel` 查看结果。切换通道不会安装任何版本。Tob 执行 `release-channel-set` 每次都需要 Human 批准。
 
 `release-info` 包含可选的 Host 所有 `identity`：带源码 revision／dirty 的 `development`、带版本的 `release`，或带元数据／组合原因的 `unknown`。旧 Host 缺少该字段，不代表发布身份已经核实。源码内部版本占位仍为 `0.0.0`，关于页面显示源码身份。`release-check` 可返回 `unknown`，此时安装／重启以 `release-identity-invalid` 拒绝。已安装／待生效版本与运行版本分开，直到新 Host 返回精确目标版本。
 
@@ -1868,6 +1872,8 @@ deepseekbot memory-move <bot-id> --default-location
 ## Home 与 Tob
 
 `deepseekbot bot-grants` 列出持有 App 管理授权的 Bot，返回 `{ "tobSlug": "<id>", "holders": [{ "botSlug", "capabilities" }], "editable": true, "memberBot": false }`；Host Owner 本人，以及角色持有 Owner 授予的 `bots.manageGrants` 的成员，`editable` 为 true；其他 Team 成员只得到 `tobSlug`、空列表和 `editable: false`。调用者是成员而非 Owner 时 `memberBot` 为 true：成员的 Bot 打开“管理 App”后只能创建 Bot、分享 Bot 草稿，不能改设置、模型和诊断。Host Owner 本人或上述成员运行 `deepseekbot bot-grant <bot-id> manage-app|manage-bots on|off`，为自己拥有的活跃 Bot 打开或关闭“管理 App”或“管理其他 Bot”；`on` 需要 `--confirm`。结果为 `{botSlug, capabilities, changed, noAppManager}`。该 Bot 自己的 Human DM 会收到系统提示，下一轮 Human DM 对话会收到一行 `[Host timeline]`，不修改系统提示词。CLI broker 以 `cli-command-refused` 拒绝 `bot-grant`，Team 成员的 CLI 收到 `remote-access/denied`。见 [Tob 决策 §11](decisions/tob.md#app-management-grant)。
+
+`deepseekbot bot-routine-approval <bot-id>` 读取该 Bot 的「日常管理命令自动放行」条目：`{ "botSlug", "enabled", "capabilities", "source", "grants", "editable" }`。打开时，由主人在该 Bot 私聊里发起、并同时落在 Bot 当前授权和 `capabilities` 之内的管理写入不出卡片直接执行，并在该 Bot 的私聊里留下常规的自动审批记录；超出任一范围的写入、本轮还收到其他来源消息时的写入、必问清单里的命令和受保护操作仍按 Bot 原来的 Auto approval 选择处理，Full Access 也不会跳过它们的卡片。`source` 为 `upgrade` 表示由 1.8.0 升级打开（上限为当时已持有的授权），为 `owner` 表示由 Human 打开（上限为打开时持有的授权）。`deepseekbot bot-routine-approval-set <bot-id> on|off` 为你拥有且持有管理授权的 Bot 打开或关闭它；`on` 需要 `--confirm`。关闭后，已批准但尚未执行的写入也会停下。关掉最后一个授权会删除该条目，Owner 移交会删除全部条目。CLI broker 以 `cli-command-refused` 拒绝 `bot-routine-approval-set`。
 
 `deepseekbot tob-home` 幂等准备本地 Tob、Memory、管理 Workspace 与 DM，返回标识及权威 Attention 摘要，不发送消息。`deepseekbot home-model-set --provider <id> --model <id>` 修改原生 Host 默认模型，保留其他 Bot 的独立计划。
 
@@ -2526,7 +2532,7 @@ printf '%s' '{"version":1,"session":"agent-qa-0001","entries":[{"ts":17800000000
 
 `doctor` 同样读取诊断完整性信息：主日志不可用时以 `log-unavailable` 警告并跳过错误计数；目录不存在时保留 `not-found`。主日志可读但存在已知证据缺口时以 `partial-evidence` 警告，显示的计数仅代表已观察到的错误，并附上相同完整性元数据。
 
-使用 `--host` 时，`doctor` 通过独立的 Tobs UI 插件读取正在运行的 DSH 和 Tobs 版本。诊断日志路由返回 HTTP 404 时，`unsupported-dsh-version` 会将版本不匹配列为可能原因，并提供支持范围和建议的恢复版本。没有发现版本不匹配时，`plugin-not-loaded` 表示路由缺失。
+使用 `--host` 时，`doctor` 通过独立的 Tobs UI 插件读取正在运行的 DSH 和 Tobs 版本。诊断日志路由返回 HTTP 404 时，`unsupported-dsh-version` 会将版本不匹配列为可能原因，并提供支持范围和建议的恢复版本。没有发现版本不匹配时，`plugin-not-loaded` 表示路由缺失。在 DSH 0.3 上，如果 Host 使用的 Node 版本不受 DSH 支持，`unsupported-node-version` 会给出警告和需要的版本范围。
 
 如果 DSH 显示同一个 Profile 同时启用了 Tobs 和独立的 `@xmanrui/dsh-im`，`doctor` 会报告 `standalone-im-provider-conflict`。Tobs 会保留现有的消息接收方。如需切换，请安排重启，从该 Profile 移除独立插件条目，再启动同一个 Profile。保留 IM 设置、凭据和历史记录。
 

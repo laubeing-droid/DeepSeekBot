@@ -42,6 +42,7 @@ import {
   DEFAULT_MESSAGE_PAGE,
   MAX_MESSAGE_PAGE,
   pageChannelJournal,
+  budgetChannelTimeline,
   pageChannelTimeline,
 } from './timeline.js';
 import { queryChannelMessages } from './store-query.js';
@@ -579,7 +580,7 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
         ? result.message
         : undefined;
     },
-    appendMessage(human: HumanContext, id, input, origin, beforeCommit) {
+    appendMessage(human: HumanContext, id, input, origin, beforeCommit, onAppended) {
       const message =
         input.author.kind === 'human'
           ? ({
@@ -627,6 +628,7 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
         } catch (error) {
           options.warn?.(`Channel post-commit notification failed: ${String(error)}`);
         }
+        onAppended?.();
         return projected;
       });
     },
@@ -644,7 +646,7 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
         (message) => message.grantRequestResolution?.requestMessageId === requestMessageId,
       );
     },
-    appendMessageOnce(human: HumanContext, id, input, preview, origin, canCommit) {
+    appendMessageOnce(human: HumanContext, id, input, preview, origin, canCommit, onAppended) {
       const message =
         input.author.kind === 'human'
           ? ({
@@ -711,6 +713,7 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
         } catch (error) {
           options.warn?.(`Channel post-commit notification failed: ${String(error)}`);
         }
+        onAppended?.();
         return { status: 'appended', message: projected };
       });
     },
@@ -782,7 +785,9 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
       const page = pageChannelTimeline(id, messages, request);
       if (page === undefined) return undefined;
       const byId = messageIndex(messages);
-      return { ...page, entries: page.entries.map((message) => projectReply(message, byId)) };
+      return budgetChannelTimeline(id, page, request, (entries) =>
+        entries.map((message) => projectReply(message, byId)),
+      );
     },
     readHumanTimeline(human: HumanContext, id, request) {
       const channel = this.get(id);

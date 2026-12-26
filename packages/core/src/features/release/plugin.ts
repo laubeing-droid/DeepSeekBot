@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { Context } from '@deepseek-ai/cordis';
@@ -7,11 +8,24 @@ import {
   installedRelease,
   type ReleaseInstaller,
 } from '../../release/service.js';
+import { releaseMetadata } from '../../release/compatibility.js';
 import { loadedReleaseComponents } from '../../release/component.js';
 import { createProcessRestarter, type ReleaseRestarter } from '../../release/restart.js';
 import { createPluginUpdateService } from '../../release/plugins.js';
+import { createReleaseChannelService, type ReleaseChannelBackup } from '../../release/channel.js';
 import { createUpdateRuns } from '../../release/update-runs.js';
 import { createUpdateLifecycle } from '../../diagnostics/update-lifecycle.js';
+
+function readProfileBundles(directory: string): string[] {
+  const manifest = releaseMetadata(
+    JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')),
+  );
+  const profile = releaseMetadata(releaseMetadata(manifest?.['dsh'])?.['profile']);
+  const bundles = profile?.['bundles'];
+  return Array.isArray(bundles)
+    ? bundles.filter((name): name is string => typeof name === 'string')
+    : [];
+}
 
 export function resolveProfile(
   ctx: Context,
@@ -116,6 +130,8 @@ export function mountServices(
     releaseRestarter,
     updateRuns,
     updateLifecycle,
+    dshHome,
+    channelBackup,
   }: ReturnType<typeof resolveProfile> &
     ReturnType<typeof createInstaller> & {
       runningRelease: {
@@ -124,18 +140,27 @@ export function mountServices(
       };
       installedPackage: ReturnType<typeof installedRelease>;
       updateLifecycle: ReturnType<typeof createUpdateLifecycle>;
+      dshHome: string;
+      channelBackup: () => Promise<ReleaseChannelBackup>;
     },
 ) {
+  const releaseChannel = createReleaseChannelService({
+    dir: join(dshHome, 'botharness'),
+    version: () => runningRelease.version,
+    backup: channelBackup,
+  });
   const releaseService = createLoadingReleaseService({
     version: () => runningRelease.version,
     ...(profile === undefined
       ? {}
       : {
           profileId: createHash('sha256').update(profile.dir).digest('hex').slice(0, 24),
+          profileBundles: () => readProfileBundles(profile.dir),
         }),
     identity: () =>
       installedPackage.identity(releaseAnchors, loadedReleaseComponents(ctx.registry.values())),
     ledgers: () => runningRelease.ledgers,
+    channel: releaseChannel.channel,
     installer: () => releaseInstaller.current,
     restarter: () => releaseRestarter.current,
     runs: updateRuns,
@@ -147,5 +172,5 @@ export function mountServices(
     restarter: () => releaseRestarter.current,
     runs: updateRuns,
   });
-  return { releaseService, pluginUpdates };
+  return { releaseService, releaseChannel, pluginUpdates };
 }

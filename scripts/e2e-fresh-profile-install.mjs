@@ -24,7 +24,7 @@ export function ignoredBuilds(output) {
   return output.includes('ERR_PNPM_IGNORED_BUILDS') ? 'unnamed dependencies' : '';
 }
 
-function run(command, args, options) {
+export function run(command, args, options) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -40,7 +40,7 @@ function run(command, args, options) {
   };
 }
 
-async function boot({ dsh, runtime, env, port, log }) {
+export async function boot({ dsh, runtime, env, port, log }) {
   const fd = openSync(log, 'w');
   const child = spawn(dsh, ['--profile', 'qa', '--port', String(port), '--no-open'], {
     cwd: runtime,
@@ -92,7 +92,7 @@ async function boot({ dsh, runtime, env, port, log }) {
   const [base, token] = url.split('/?token=');
   const login = await fetch(`${base}/?token=${token}`, { redirect: 'manual' });
   const cookie = login.headers.get('set-cookie')?.split(';')[0];
-  const rpc = async (method, args = {}) => {
+  const call = async (method, args) => {
     const response = await fetch(`${base}/api/botharness/${method}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
@@ -105,9 +105,17 @@ async function boot({ dsh, runtime, env, port, log }) {
       signal: AbortSignal.timeout(30_000),
     });
     assert.equal(response.status, 200, `${method} returned HTTP ${response.status}`);
-    const envelope = await response.json();
-    assert.equal(envelope.result?.ok, true, `${method} failed`);
-    return envelope.result.value;
+    return (await response.json()).result;
+  };
+  const rpc = async (method, args = {}) => {
+    const deadline = Date.now() + 20_000;
+    let result = await call(method, args);
+    while (result?.error?.code === 'memory-conflict' && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 250));
+      result = await call(method, args);
+    }
+    assert.equal(result?.ok, true, `${method} failed: ${result?.error?.code ?? 'no result'}`);
+    return result.value;
   };
   return { rpc, stop, base, token };
 }
